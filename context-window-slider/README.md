@@ -32,9 +32,9 @@
 补丁脚本在 `asar-patch/`，做三件事：放宽 shell CSP 放行 `http://127.0.0.1:52318`、向 `renderer/index.html` 注入 `ctx-popover.js`、把 `ctx-popover.js` 放进 `renderer/assets/`；重打包时**保留全部解包的原生模块**（sharp / node-pty / keyring 等 `.node/.dll/.exe`；脚本按实际数量统计并校验）。ZCode 的 asar 完整性校验 fuse 已禁用，重打包安全。
 
 - 预览（不改任何东西）：`node asar-patch/apply-popover-patch.mjs`
-- 应用（**先完全退出 ZCode**，含托盘）：双击 `asar-patch/apply-popover-patch.cmd`，或 `node asar-patch/apply-popover-patch.mjs --apply`
+- 应用（**先完全退出 ZCode**，含托盘；**需管理员权限**——补丁覆写 `Program Files` 下的 `app.asar`，普通权限会 EPERM 写入失败、弹层打不上并自动降级侧边栏）：右键「以管理员身份运行」`asar-patch/apply-popover-patch.cmd`，或在管理员命令窗口执行 `node asar-patch/apply-popover-patch.mjs --apply`
 - 脚本自动识别 ZCode 安装目录（`%PROGRAMFILES%`、`%LOCALAPPDATA%\Programs`、`D:\Program Files` 等）；识别不到时用 `--zcode-dir "C:\Path\To\ZCode"` 或环境变量 `ZCODE_DIR` 指定。需要 Node.js（首次运行自动安装 `@electron/asar`）。
-- 回滚：双击 `asar-patch/rollback-popover-patch.cmd`（从 `app.asar.popover-bak` 还原）
+- 回滚：同样需管理员权限——右键「以管理员身份运行」`asar-patch/rollback-popover-patch.cmd`（从 `app.asar.popover-bak` 还原）
 - 应用前会自动把原 `app.asar` / `app.asar.unpacked` 备份为 `*.popover-bak`。
 
 ## 安装（任意电脑）
@@ -45,7 +45,7 @@
 2. 打开 **插件市场 → 添加 → 添加插件市场**，粘贴该目录路径。
 3. 在市场里找到 **上下文窗口滑块**，点击安装（安装后可在 **设置 → 插件** 管理）。
 4. 打开任意会话，输入框下方状态栏出现 `上下文 512K` 胶囊。
-5. **要悬浮弹层**：完全退出 ZCode（含托盘）→ 双击 `asar-patch/apply-popover-patch.cmd`（需 Node.js；自动识别 ZCode 安装目录）→ 重开 ZCode，点胶囊就地弹出档位按钮。
+5. **要悬浮弹层**：完全退出 ZCode（含托盘）→ **以管理员身份**运行 `asar-patch\apply-popover-patch.cmd`（右键→以管理员身份运行；需 Node.js；自动识别 ZCode 安装目录。普通权限写不进 `Program Files` 下的 `app.asar`，会失败并降级侧边栏）→ 重开 ZCode，点胶囊就地弹出档位按钮。
 6. **不打补丁也能用**：点胶囊或侧栏启动器打开侧边栏滑块面板（官方 API，零风险）。
 7. 切换到另一个会话再切回来，或点“恢复原配置”，可验证原配置会自动恢复。
 

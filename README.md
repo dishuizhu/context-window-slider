@@ -37,7 +37,7 @@ context-window-slider/            插件源码
 4. 打开任意会话，确认输入框下方出现 `上下文 512K` 胶囊——侧边栏模式即可使用。
 5. 要启用悬浮弹层：
    - 完全退出 ZCode（含托盘）；
-   - 双击 `context-window-slider\asar-patch\apply-popover-patch.cmd`；
+   - **以管理员身份**运行补丁：右键 `context-window-slider\asar-patch\apply-popover-patch.cmd` → 「以管理员身份运行」（或在管理员命令窗口里执行 `node apply-popover-patch.mjs --apply`）。补丁要覆写 `Program Files` 下的 `app.asar`，普通权限会写入失败；
    - 重开 ZCode，点胶囊就地弹出档位按钮。
 
 补丁脚本自动识别 ZCode 安装目录（`%PROGRAMFILES%`、`%LOCALAPPDATA%\Programs`、`D:\Program Files` 等）；识别不到时可显式指定：
@@ -57,5 +57,6 @@ node apply-popover-patch.mjs --zcode-dir "C:\Path\To\ZCode" --apply  # 应用
 ## 注意
 
 - 补丁修改 `app.asar`（放宽 shell CSP 放行 `http://127.0.0.1:52318` + 注入 `renderer/assets/ctx-popover.js`），属客户端侧改动，随时可回滚。
+- 打补丁与回滚都要写 `Program Files` 下的文件，**必须管理员权限**：普通双击会写入失败（EPERM），悬浮弹层打不上，插件自动降级为侧边栏模式（功能不受影响，只是没有就地弹层）。
 - 临时上下文窗口是客户端侧预算设置，不会改变服务端模型的真实上限。
 - 个人插件，非 ZCode 官方产品。
