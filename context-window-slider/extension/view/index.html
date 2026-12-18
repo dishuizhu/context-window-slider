@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>上下文窗口</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: transparent;
+        --fg: #18181b;
+        --muted: rgba(24, 24, 27, 0.58);
+        --faint: rgba(24, 24, 27, 0.38);
+        --track: rgba(24, 24, 27, 0.1);
+        --border: rgba(24, 24, 27, 0.1);
+        --surface: rgba(24, 24, 27, 0.045);
+        --surface-hover: rgba(24, 24, 27, 0.08);
+        --thumb: #ffffff;
+        --success: #22c55e;
+        --blue: #3b82f6;
+        --danger: #dc2626;
+        --shadow: 0 1px 3px rgba(0, 0, 0, 0.18), 0 1px 1px rgba(0, 0, 0, 0.08);
+      }
+      html[data-theme="dark"] {
+        color-scheme: dark;
+        --fg: #f4f4f5;
+        --muted: rgba(244, 244, 245, 0.6);
+        --faint: rgba(244, 244, 245, 0.36);
+        --track: rgba(244, 244, 245, 0.13);
+        --border: rgba(244, 244, 245, 0.12);
+        --surface: rgba(244, 244, 245, 0.06);
+        --surface-hover: rgba(244, 244, 245, 0.1);
+        --thumb: #ffffff;
+        --success: #34d399;
+        --blue: #3b82f6;
+        --danger: #f87171;
+        --shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 1px 1px rgba(0, 0, 0, 0.3);
+      }
+      @media (prefers-color-scheme: dark) {
+        html:not([data-theme]) {
+          --fg: #f4f4f5;
+          --muted: rgba(244, 244, 245, 0.6);
+          --faint: rgba(244, 244, 245, 0.36);
+          --track: rgba(244, 244, 245, 0.13);
+          --border: rgba(244, 244, 245, 0.12);
+          --surface: rgba(244, 244, 245, 0.06);
+          --surface-hover: rgba(244, 244, 245, 0.1);
+          --success: #34d399;
+          --danger: #f87171;
+          --shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 1px 1px rgba(0, 0, 0, 0.3);
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+          "Microsoft YaHei", "Segoe UI", sans-serif;
+        font-size: 13px;
+        line-height: 1.45;
+        -webkit-font-smoothing: antialiased;
+      }
+      .panel {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        padding: 18px 16px 16px;
+        max-width: 560px;
+      }
+      .header {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .kicker {
+        font-size: 11px;
+        letter-spacing: 0.02em;
+        color: var(--faint);
+      }
+      .model-line {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        min-width: 0;
+      }
+      .model-label {
+        font-size: 15px;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .provider-label {
+        color: var(--muted);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      select.model-select {
+        width: 100%;
+        height: 32px;
+        padding: 0 8px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--surface);
+        color: var(--fg);
+        font: inherit;
+        outline: none;
+      }
+      select.model-select:focus-visible {
+        border-color: var(--blue);
+      }
+      .control {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .label-row {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+      }
+      .label {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .value {
+        font-size: 14px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .value.placeholder {
+        color: var(--faint);
+        font-weight: 500;
+      }
+      .badge {
+        margin-left: auto;
+        font-size: 11px;
+        color: var(--muted);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 1px 7px;
+        line-height: 1.5;
+      }
+      .badge[hidden] {
+        display: none;
+      }
+      .slider {
+        --p: 0;
+        position: relative;
+        height: 32px;
+        width: 100%;
+        border-radius: 999px;
+      }
+      .slider[data-disabled="true"] {
+        opacity: 0.5;
+      }
+      .slider:has(input:focus-visible) {
+        outline: 2px solid var(--blue);
+        outline-offset: 2px;
+      }
+      .track {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 4px;
+        height: 24px;
+        border-radius: 999px;
+        background: var(--track);
+        overflow: hidden;
+      }
+      .track::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        pointer-events: none;
+      }
+      .fill {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: calc(14px + (100% - 28px) * var(--p));
+        border-radius: 999px;
+        background: var(--success);
+        overflow: hidden;
+        transition: width 0.12s ease-out;
+      }
+      .fill::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        opacity: 0;
+        background: linear-gradient(90deg, var(--success) 0%, var(--blue) 100%);
+        transition: opacity 0.2s ease-out;
+      }
+      .slider[data-max="true"] .fill::before {
+        opacity: 1;
+      }
+      .stops {
+        position: absolute;
+        left: 14px;
+        right: 14px;
+        top: 0;
+        bottom: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        pointer-events: none;
+      }
+      .stop {
+        width: 4px;
+        height: 4px;
+        border-radius: 999px;
+        background: var(--faint);
+        transition: transform 0.12s ease-out, opacity 0.12s ease-out;
+      }
+      .stop[data-filled="true"] {
+        background: #ffffff;
+        opacity: 0.75;
+      }
+      .thumb {
+        position: absolute;
+        top: 2px;
+        left: calc((100% - 28px) * var(--p));
+        width: 28px;
+        height: 28px;
+        border-radius: 999px;
+        background: var(--thumb);
+        box-shadow: var(--shadow);
+        pointer-events: none;
+        transition: left 0.12s ease-out;
+      }
+      input[type="range"] {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 32px;
+        margin: 0;
+        opacity: 0;
+        cursor: pointer;
+        appearance: none;
+        background: transparent;
+        outline: none;
+      }
+      input[type="range"]:disabled {
+        cursor: default;
+      }
+      .scale {
+        display: flex;
+        justify-content: space-between;
+        padding: 0 2px;
+        font-size: 11px;
+        color: var(--faint);
+        font-variant-numeric: tabular-nums;
+      }
+      .scale span[data-current="true"] {
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .hint {
+        margin: 0;
+        font-size: 12px;
+        color: var(--muted);
+        min-height: 18px;
+      }
+      .hint.error {
+        color: var(--danger);
+      }
+      .footer {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 30px;
+      }
+      .status {
+        flex: 1;
+        min-width: 0;
+        font-size: 12px;
+        color: var(--muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .status.error {
+        color: var(--danger);
+      }
+      .btn {
+        flex-shrink: 0;
+        height: 28px;
+        padding: 0 11px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--fg);
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .btn:hover:not(:disabled) {
+        background: var(--surface-hover);
+      }
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .btn:focus-visible {
+        outline: 2px solid var(--blue);
+        outline-offset: 1px;
+      }
+      .meta {
+        font-size: 11px;
+        color: var(--faint);
+        word-break: break-all;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="panel">
+      <header class="header">
+        <div class="kicker">当前模型</div>
+        <div class="model-line">
+          <span class="model-label" id="modelLabel">检测中…</span>
+          <span class="provider-label" id="providerLabel"></span>
+        </div>
+        <select class="model-select" id="modelSelect" hidden aria-label="选择模型"></select>
+      </header>
+
+      <section class="control">
+        <div class="label-row">
+          <span class="label">上下文窗口</span>
+          <span class="value" id="valueLabel">—</span>
+          <span class="badge" id="overrideBadge" hidden>当前会话临时</span>
+        </div>
+        <div class="slider" id="slider" data-max="false">
+          <div class="track">
+            <div class="fill"></div>
+          </div>
+          <div class="stops" id="stops"></div>
+          <div class="thumb"></div>
+          <input
+            type="range"
+            id="range"
+            min="0"
+            max="4"
+            step="1"
+            value="0"
+            aria-label="上下文窗口"
+            aria-valuetext="未设置"
+          />
+        </div>
+        <div class="scale" id="scale"></div>
+        <p class="hint" id="hint"></p>
+      </section>
+
+      <footer class="footer">
+        <div class="status" id="status" role="status"></div>
+        <button class="btn" id="resetBtn" type="button" disabled>恢复原配置</button>
+      </footer>
+      <div class="meta" id="meta"></div>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+
+        const DEFAULT_LEVELS = [
+          { value: 64000, label: "64K" },
+          { value: 128000, label: "128K" },
+          { value: 256000, label: "256K" },
+          { value: 512000, label: "512K" },
+          { value: 1000000, label: "1M" },
+        ];
+
+        const el = {
+          modelLabel: document.getElementById("modelLabel"),
+          providerLabel: document.getElementById("providerLabel"),
+          modelSelect: document.getElementById("modelSelect"),
+          valueLabel: document.getElementById("valueLabel"),
+          overrideBadge: document.getElementById("overrideBadge"),
+          slider: document.getElementById("slider"),
+          stops: document.getElementById("stops"),
+          range: document.getElementById("range"),
+          scale: document.getElementById("scale"),
+          hint: document.getElementById("hint"),
+          status: document.getElementById("status"),
+          resetBtn: document.getElementById("resetBtn"),
+          meta: document.getElementById("meta"),
+        };
+
+        let state = null;
+        let levels = DEFAULT_LEVELS.slice();
+        let fallbackModel = null;
+        let busy = false;
+        let dragging = false;
+        let statusTimer = null;
+
+        function formatTokens(value) {
+          if (!Number.isFinite(value) || value <= 0) return "";
+          if (value < 1000) return String(Math.round(value));
+          if (value < 1000000) return Math.round(value / 1000) + "K";
+          const millions = value / 1000000;
+          return Number.isInteger(millions) ? millions + "M" : millions.toFixed(1) + "M";
+        }
+
+        function nearestIndex(value, list) {
+          if (!Number.isFinite(value) || value <= 0 || !list.length) return -1;
+          let bestIndex = 0;
+          let bestDistance = Infinity;
+          for (let i = 0; i < list.length; i += 1) {
+            const distance = Math.abs(list[i].value - value);
+            if (distance < bestDistance) {
+              bestDistance = distance;
+              bestIndex = i;
+            }
+          }
+          return bestIndex;
+        }
+
+        function unwrapToolResult(result) {
+          if (result == null) return null;
+          if (typeof result === "object" && result.structuredContent && typeof result.structuredContent === "object") {
+            return result.structuredContent;
+          }
+          if (typeof result === "object" && Array.isArray(result.content)) {
+            const textItem = result.content.find((item) => item && item.type === "text" && typeof item.text === "string");
+            if (textItem) {
+              try {
+                return JSON.parse(textItem.text);
+              } catch (_) {
+                return { ok: false, error: textItem.text };
+              }
+            }
+          }
+          if (typeof result === "string") {
+            try {
+              return JSON.parse(result);
+            } catch (_) {
+              return { ok: false, error: result };
+            }
+          }
+          return result;
+        }
+
+        function sleep(ms) {
+          return new Promise((resolve) => setTimeout(resolve, ms));
+        }
+
+        async function getZcodeApi() {
+          for (let i = 0; i < 100; i += 1) {
+            if (window.zcode) return window.zcode;
+            await sleep(40);
+          }
+          throw new Error("未找到 window.zcode 桥接（插件沙箱未注入）");
+        }
+
+        async function callTool(name, args) {
+          const api = await getZcodeApi();
+          if (typeof api.callTool !== "function") throw new Error("window.zcode.callTool 不可用");
+          const raw = await api.callTool(name, args || {});
+          return unwrapToolResult(raw);
+        }
+
+        function applyTheme() {
+          try {
+            const theme = window.zcode && window.zcode.theme;
+            if (theme === "dark" || theme === "light") {
+              document.documentElement.dataset.theme = theme;
+            }
+          } catch (_) {
+            // Theme is cosmetic only.
+          }
+        }
+
+        function setStatus(message, isError) {
+          if (statusTimer) {
+            clearTimeout(statusTimer);
+            statusTimer = null;
+          }
+          el.status.textContent = message || "";
+          el.status.classList.toggle("error", isError === true);
+          if (message && !isError) {
+            statusTimer = setTimeout(() => {
+              el.status.textContent = "";
+            }, 6000);
+          }
+        }
+
+        function setHint(message, isError) {
+          el.hint.textContent = message || "";
+          el.hint.classList.toggle("error", isError === true);
+        }
+
+        function renderScale(currentIndex) {
+          el.scale.innerHTML = "";
+          levels.forEach((level, index) => {
+            const span = document.createElement("span");
+            span.textContent = level.label;
+            if (index === currentIndex) span.dataset.current = "true";
+            el.scale.appendChild(span);
+          });
+        }
+
+        function renderStops(filledIndex) {
+          el.stops.innerHTML = "";
+          levels.forEach((_, index) => {
+            const dot = document.createElement("span");
+            dot.className = "stop";
+            if (filledIndex >= 0 && index <= filledIndex) dot.dataset.filled = "true";
+            el.stops.appendChild(dot);
+          });
+        }
+
+        function updateVisual(index, valueText, options) {
+          const opts = options || {};
+          const safeIndex = Math.max(0, Math.min(levels.length - 1, index));
+          const progress = levels.length > 1 ? safeIndex / (levels.length - 1) : 0;
+          el.slider.style.setProperty("--p", String(progress));
+          el.slider.dataset.max = safeIndex === levels.length - 1 ? "true" : "false";
+          el.range.max = String(Math.max(0, levels.length - 1));
+          if (!opts.keepRange) el.range.value = String(safeIndex);
+          el.range.setAttribute("aria-valuetext", valueText || "");
+          el.valueLabel.textContent = valueText || "—";
+          el.valueLabel.classList.toggle("placeholder", !valueText || valueText === "—");
+          renderStops(safeIndex);
+          renderScale(opts.currentIndex != null ? opts.currentIndex : safeIndex);
+        }
+
+        function renderModelSelect(data) {
+          const models = Array.isArray(data.models) ? data.models : [];
+          if (data.model || models.length === 0) {
+            el.modelSelect.hidden = true;
+            return;
+          }
+          el.modelSelect.hidden = false;
+          el.modelSelect.innerHTML = "";
+          const placeholder = document.createElement("option");
+          placeholder.value = "";
+          placeholder.textContent = "未检测到当前模型，选择一个模型…";
+          el.modelSelect.appendChild(placeholder);
+          for (const model of models) {
+            const option = document.createElement("option");
+            option.value = model.providerId + "\u0000" + model.modelId;
+            const provider = model.providerName ? model.providerName + " · " : "";
+            const suffix = model.configuredContextWindow
+              ? "（" + formatTokens(model.configuredContextWindow) + "）"
+              : "";
+            option.textContent = provider + (model.label || model.modelId) + suffix;
+            el.modelSelect.appendChild(option);
+          }
+          if (fallbackModel) {
+            const key = fallbackModel.providerId + "\u0000" + fallbackModel.modelId;
+            if (Array.from(el.modelSelect.options).some((option) => option.value === key)) {
+              el.modelSelect.value = key;
+            }
+          }
+        }
+
+        function renderState(data) {
+          if (!data || data.ok === false) {
+            const message = data && data.error ? data.error : "读取状态失败";
+            el.modelLabel.textContent = "不可用";
+            el.providerLabel.textContent = "";
+            el.overrideBadge.hidden = true;
+            updateVisual(0, "—");
+            el.range.disabled = true;
+            el.resetBtn.disabled = true;
+            setHint(message, true);
+            return;
+          }
+          state = data;
+          if (Array.isArray(data.levels) && data.levels.length > 0) {
+            levels = data.levels.map((level) => ({
+              value: Number(level.value),
+              label: String(level.label ?? formatTokens(Number(level.value))),
+            }));
+          } else {
+            levels = DEFAULT_LEVELS.slice();
+          }
+
+          if (data.model) {
+            el.modelLabel.textContent = data.model.label || data.model.modelId;
+            el.providerLabel.textContent = data.model.providerName || "";
+          } else {
+            el.modelLabel.textContent = "未检测到当前模型";
+            el.providerLabel.textContent = "";
+          }
+          renderModelSelect(data);
+
+          const currentValue = Number.isFinite(data.currentValue) && data.currentValue > 0 ? data.currentValue : null;
+          const index = currentValue ? nearestIndex(currentValue, levels) : 0;
+          const valueText = currentValue ? formatTokens(currentValue) : "未设置";
+          updateVisual(index, valueText, { currentIndex: currentValue ? index : -1 });
+
+          el.overrideBadge.hidden = !data.isTemporary;
+          el.range.disabled = busy || !data.model;
+          el.resetBtn.disabled = busy || !data.model || !data.canReset;
+
+          if (data.configError) {
+            setHint("读取 provider_config.json 失败：" + data.configError, true);
+          } else if (data.isTemporary) {
+            const onStop = levels.some((level) => level.value === data.currentValue);
+            const baselineText = Number.isFinite(data.baselineContextWindow)
+              ? formatTokens(data.baselineContextWindow)
+              : "模型继承值";
+            setHint(
+              "当前会话临时生效：" +
+                formatTokens(data.currentValue) +
+                (onStop ? "" : "（非档位值，拖动后写入档位值）") +
+                "；切换会话/模型、点“恢复原配置”或重启 ZCode 后会恢复为 " +
+                baselineText +
+                "。",
+              false,
+            );
+          } else if (Number.isFinite(data.currentValue)) {
+            setHint(
+              "当前模型配置为 " +
+                formatTokens(data.currentValue) +
+                "；拖动滑块只对当前会话临时生效，不会永久修改模型配置。",
+              false,
+            );
+          } else {
+            setHint("尚未检测到当前会话的上下文窗口；拖动滑块只为当前会话临时设置窗口。", false);
+          }
+          el.meta.textContent = data.configPath ? "配置：" + data.configPath : "";
+        }
+
+        async function refresh(extraArgs) {
+          if (busy || dragging) return;
+          try {
+            const args = Object.assign({}, extraArgs || {});
+            if (!args.providerId && !args.modelId) {
+              if (state && state.sessionId) args.sessionId = state.sessionId;
+              if (fallbackModel) {
+                args.providerId = fallbackModel.providerId;
+                args.modelId = fallbackModel.modelId;
+              }
+            }
+            const data = await callTool("get_state", args);
+            renderState(data);
+          } catch (error) {
+            setStatus(error && error.message ? error.message : String(error), true);
+          }
+        }
+
+        async function commitLevel(index) {
+          if (busy || !state || !state.model) return;
+          const level = levels[index];
+          if (!level) return;
+          busy = true;
+          el.range.disabled = true;
+          el.resetBtn.disabled = true;
+          setStatus("正在临时应用 " + level.label + "…", false);
+          try {
+            const data = await callTool("set_context_window", {
+              providerId: state.model.providerId,
+              modelId: state.model.modelId,
+              value: level.value,
+              sessionId: state.sessionId || undefined,
+            });
+            if (!data || data.ok === false) {
+              throw new Error((data && data.error) || "写入失败");
+            }
+            renderState(data);
+            setStatus("已临时应用于当前会话：" + level.label + "，约 1 秒内生效", false);
+            setTimeout(() => {
+              void refresh();
+            }, 1600);
+          } catch (error) {
+            setStatus(error && error.message ? error.message : String(error), true);
+            await refresh();
+          } finally {
+            busy = false;
+            if (state && state.model) el.range.disabled = false;
+            el.resetBtn.disabled = !state || !state.model || !state.canReset;
+          }
+        }
+
+        async function resetOverride() {
+          if (busy || !state || !state.model || !state.canReset) return;
+          busy = true;
+          el.range.disabled = true;
+          el.resetBtn.disabled = true;
+          setStatus("正在恢复原模型配置…", false);
+          try {
+            const data = await callTool("reset_context_window", {
+              providerId: state.model.providerId,
+              modelId: state.model.modelId,
+              sessionId: state.sessionId || undefined,
+            });
+            if (!data || data.ok === false) {
+              throw new Error((data && data.error) || "恢复原配置失败");
+            }
+            renderState(data);
+            setStatus("已恢复原模型配置", false);
+            setTimeout(() => {
+              void refresh();
+            }, 1600);
+          } catch (error) {
+            setStatus(error && error.message ? error.message : String(error), true);
+            await refresh();
+          } finally {
+            busy = false;
+            if (state && state.model) el.range.disabled = false;
+            el.resetBtn.disabled = !state || !state.model || !state.canReset;
+          }
+        }
+
+        el.range.addEventListener("input", () => {
+          if (!state || !state.model) return;
+          const index = Number(el.range.value);
+          const level = levels[index];
+          if (!level) return;
+          updateVisual(index, level.label, { keepRange: true });
+          setStatus("松手后写入 " + level.label + "…", false);
+        });
+
+        el.range.addEventListener("change", () => {
+          const index = Number(el.range.value);
+          void commitLevel(index);
+        });
+
+        el.range.addEventListener("pointerdown", () => {
+          dragging = true;
+        });
+        window.addEventListener("pointerup", () => {
+          setTimeout(() => {
+            dragging = false;
+          }, 250);
+        });
+        el.range.addEventListener("keydown", () => {
+          dragging = true;
+          setTimeout(() => {
+            dragging = false;
+          }, 600);
+        });
+
+        el.resetBtn.addEventListener("click", () => {
+          void resetOverride();
+        });
+
+        el.modelSelect.addEventListener("change", () => {
+          const raw = el.modelSelect.value;
+          if (!raw) {
+            fallbackModel = null;
+            void refresh();
+            return;
+          }
+          const parts = raw.split("\u0000");
+          fallbackModel = { providerId: parts[0], modelId: parts[1] };
+          setStatus("", false);
+          void refresh();
+        });
+
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden) {
+            applyTheme();
+            void refresh();
+          }
+        });
+        window.addEventListener("focus", () => {
+          void refresh();
+        });
+        window.addEventListener("zcode:globals", () => {
+          applyTheme();
+          if (!busy && !dragging) void refresh();
+        });
+
+        async function boot() {
+          applyTheme();
+          try {
+            const api = await getZcodeApi();
+            if (api && api.ready && typeof api.ready.then === "function") {
+              try {
+                await api.ready;
+              } catch (_) {
+                // The ready promise may reject if the host bridge is unavailable; refresh reports it.
+              }
+            }
+            await refresh();
+            setInterval(() => {
+              if (!document.hidden && !busy && !dragging) void refresh();
+            }, 3000);
+          } catch (error) {
+            renderState({ ok: false, error: error && error.message ? error.message : String(error) });
+          }
+        }
+
+        void boot();
+      })();
+    </script>
+  </body>
+</html>

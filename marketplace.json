@@ -1,0 +1,19 @@
+{
+  "name": "context-window-slider-marketplace",
+  "description": "ZCode context window slider plugin: session-scoped temporary context window adjustment.",
+  "plugins": [
+    {
+      "name": "context-window-slider",
+      "source": "./context-window-slider",
+      "version": "0.3.0",
+      "description": "Temporarily adjust the current session's model context window (64K-1M, 5 levels). Click the composer status chip for a floating slider popover (needs the one-time ZCode patch) or use the side panel; the original config is restored when the session loses focus or switches models.",
+      "displayName": "Context Window Slider",
+      "displayName_i18n": {
+        "zh-CN": "上下文窗口滑块"
+      },
+      "description_i18n": {
+        "zh-CN": "仅对当前会话临时调整模型上下文窗口（64K–1M，5 档）。点输入框下方胶囊弹出悬浮档位按钮（需一次性 ZCode 补丁），或用侧边栏面板；切换会话/模型或重启后自动恢复原配置。"
+      }
+    }
+  ]
+}

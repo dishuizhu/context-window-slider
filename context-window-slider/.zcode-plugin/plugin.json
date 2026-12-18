@@ -1,0 +1,68 @@
+{
+  "name": "context-window-slider",
+  "version": "0.3.0",
+  "description": "Temporarily adjust the current session's model context window (64K-1M, 5 levels). Click the composer status chip for a floating slider popover (needs the one-time ZCode patch) or use the side panel; the original config is restored when the session loses focus or switches models.",
+  "author": {
+    "name": "dishuizhu"
+  },
+  "license": "MIT",
+  "extension": {
+    "engines": {
+      "zcode": "^1.4.0"
+    },
+    "main": "./extension/main.mjs",
+    "activationEvents": [
+      "onAvailable"
+    ],
+    "contributes": {
+      "commands": [
+        {
+          "id": "open-panel",
+          "title": {
+            "zh-CN": "打开上下文窗口面板",
+            "en-US": "Open Context Window Panel"
+          }
+        }
+      ],
+      "views": [
+        {
+          "id": "panel",
+          "title": {
+            "zh-CN": "上下文窗口",
+            "en-US": "Context Window"
+          },
+          "icon": "sliders-horizontal"
+        }
+      ]
+    }
+  },
+  "slots": {
+    "composer.status": [
+      {
+        "id": "ctx-status",
+        "order": 50,
+        "title": {
+          "zh-CN": "上下文窗口",
+          "en-US": "Context Window"
+        },
+        "target": {
+          "command": "open-panel"
+        }
+      }
+    ],
+    "sidePane.launcher": [
+      {
+        "id": "ctx-launcher",
+        "order": 50,
+        "icon": "sliders-horizontal",
+        "title": {
+          "zh-CN": "上下文窗口",
+          "en-US": "Context Window"
+        },
+        "target": {
+          "view": "panel"
+        }
+      }
+    ]
+  }
+}

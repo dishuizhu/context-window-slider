@@ -1,0 +1,6 @@
+node_modules/
+package-lock.json
+*.popover-bak
+npm-debug.log*
+.DS_Store
+Thumbs.db
